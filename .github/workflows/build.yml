@@ -30,24 +30,30 @@ jobs:
                   maven { url = 'https://nexus.gtnewhorizons.com/repository/public/' }
                   gradlePluginPortal()
                   mavenCentral()
+                  maven { url = 'https://maven.cleanroommc.com' }
               }
           }
-          plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0' }
+          plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0' }
           rootProject.name = 'parasitemod'
           END
           cat > build.gradle <<'END'
           plugins {
               id 'java-library'
-              id 'com.gtnewhorizons.retrofuturagradle' version '1.4.1'
+              id 'com.gtnewhorizons.retrofuturagradle' version '2.0.3'
           }
           group = 'ru.parasitemod'
           version = '0.4'
           base { archivesName = 'parasitemod' }
           java { toolchain { languageVersion = JavaLanguageVersion.of(8) } }
-          minecraft { mcVersion = '1.12.2' }
+          minecraft {
+              mcVersion.set('1.12.2')
+              mcpMappingChannel.set('stable')
+              mcpMappingVersion.set('39')
+          }
           repositories {
               mavenCentral()
               maven { url = 'https://nexus.gtnewhorizons.com/repository/public/' }
+              maven { url = 'https://maven.cleanroommc.com' }
               maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
           }
           dependencies {
@@ -64,11 +70,11 @@ jobs:
           distribution: temurin
           java-version: |
             8
-            21
+            25
 
       - uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '8.12'
+          gradle-version: '9.7.0'
 
       - name: build
         run: |
@@ -91,8 +97,12 @@ jobs:
           {
             echo '## Ошибка сборки (скопируй это и пришли)'
             echo '```'
-            grep -E -A3 'error:|What went wrong|Could not|OutOfMemory' build.log | head -80
+            grep -E -A12 'error:|What went wrong|OutOfMemory' build.log | head -90
             echo '```'
+            echo 'Доступность серверов (200 = работает):'
+            for u in https://nexus.gtnewhorizons.com/repository/public/com/gtnewhorizons/retrofuturagradle/com.gtnewhorizons.retrofuturagradle.gradle.plugin/2.0.3/com.gtnewhorizons.retrofuturagradle.gradle.plugin-2.0.3.pom https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-forge-1.12.2/3.0.31/geckolib-forge-1.12.2-3.0.31.pom; do
+              echo "- $(curl -s -o /dev/null -L -w '%{http_code}' "$u") $u"
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
