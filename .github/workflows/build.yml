@@ -1,0 +1,102 @@
+name: build mod
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: unpack
+        run: |
+          if [ -f mod.zip ]; then Z=mod.zip; else Z=$(ls *.zip 2>/dev/null | head -1); fi
+          if [ -n "$Z" ]; then unzip -o "$Z" || [ $? -eq 1 ]; fi
+          ls -R | head -40
+          if [ ! -d src/main/java ]; then
+            echo "error: в репозитории нет mod.zip (или в нем нет папки src)" | tee build.log
+            exit 1
+          fi
+
+      - name: gradle settings
+        run: |
+          cat > gradle.properties <<'END'
+          org.gradle.jvmargs=-Xmx4G
+          org.gradle.daemon=false
+          END
+          cat > settings.gradle <<'END'
+          pluginManagement {
+              repositories {
+                  maven { url = 'https://nexus.gtnewhorizons.com/repository/public/' }
+                  gradlePluginPortal()
+                  mavenCentral()
+              }
+          }
+          plugins { id 'org.gradle.toolchains.foojay-resolver-convention' version '0.9.0' }
+          rootProject.name = 'parasitemod'
+          END
+          cat > build.gradle <<'END'
+          plugins {
+              id 'java-library'
+              id 'com.gtnewhorizons.retrofuturagradle' version '1.4.1'
+          }
+          group = 'ru.parasitemod'
+          version = '0.4'
+          base { archivesName = 'parasitemod' }
+          java { toolchain { languageVersion = JavaLanguageVersion.of(8) } }
+          minecraft { mcVersion = '1.12.2' }
+          repositories {
+              mavenCentral()
+              maven { url = 'https://nexus.gtnewhorizons.com/repository/public/' }
+              maven { url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/' }
+          }
+          dependencies {
+              implementation rfg.deobf('software.bernie.geckolib:geckolib-forge-1.12.2:3.0.31')
+          }
+          tasks.withType(JavaCompile).configureEach {
+              options.encoding = 'UTF-8'
+              options.compilerArgs.addAll(['-Xmaxerrs', '300'])
+          }
+          END
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            21
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.12'
+
+      - name: build
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee build.log
+
+      - name: add GeckoLib
+        run: |
+          rm -f build/libs/*-dev.jar build/libs/*-sources.jar
+          curl -fL -o build/libs/geckolib-forge-1.12.2-3.0.31.jar https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-forge-1.12.2/3.0.31/geckolib-forge-1.12.2-3.0.31.jar || echo "GeckoLib скачай вручную"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: parasite-mod
+          path: build/libs/*.jar
+
+      - name: show error
+        if: failure()
+        run: |
+          {
+            echo '## Ошибка сборки (скопируй это и пришли)'
+            echo '```'
+            grep -E -A3 'error:|What went wrong|Could not|OutOfMemory' build.log | head -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: error-log
+          path: build.log
