@@ -43,7 +43,7 @@ jobs:
           }
           group = 'ru.parasitemod'
           version = '0.4'
-          base { archivesName = 'parasitemod' }
+          base { archivesName = 'parasites-new' }
           java { toolchain { languageVersion = JavaLanguageVersion.of(8) } }
           minecraft {
               mcVersion.set('1.12.2')
@@ -88,7 +88,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: parasite-mod
+          name: parasites-new
           path: build/libs/*.jar
 
       - name: show error
