@@ -43,7 +43,7 @@ jobs:
           }
           group = 'ru.parasitemod'
           version = '0.4'
-          base { archivesName = 'parasites-new' }
+          base { archivesName = 'parasites-fix-v5' }
           java { toolchain { languageVersion = JavaLanguageVersion.of(8) } }
           minecraft {
               mcVersion.set('1.12.2')
@@ -84,11 +84,12 @@ jobs:
       - name: add GeckoLib
         run: |
           rm -f build/libs/*-dev.jar build/libs/*-sources.jar
+          mv build/libs/parasites-fix-v5-*.jar build/libs/parasites-fix-v5.jar
           curl -fL -o build/libs/geckolib-forge-1.12.2-3.0.31.jar https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/software/bernie/geckolib/geckolib-forge-1.12.2/3.0.31/geckolib-forge-1.12.2-3.0.31.jar || echo "GeckoLib скачай вручную"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: parasites-new
+          name: parasites-fix-v5
           path: build/libs/*.jar
 
       - name: show error
